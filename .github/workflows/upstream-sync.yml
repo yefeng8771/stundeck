@@ -1,0 +1,59 @@
+name: Upstream Sync
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Sync upstream
+        id: sync
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/Nciae-Zyh/stundeck.git 2>/dev/null || git remote set-url upstream https://github.com/Nciae-Zyh/stundeck.git
+          git fetch upstream
+          base="$(git rev-parse HEAD)"
+          git merge --no-edit upstream/main || true
+          # Keep this fork's own CI workflow files; upstream must not overwrite them.
+          git checkout "$base" -- .github/workflows 2>/dev/null || true
+          comm -13 <(git ls-tree -r --name-only "$base" -- .github/workflows | sort) <(git ls-tree -r --name-only HEAD -- .github/workflows | sort) | while IFS= read -r f; do [ -n "$f" ] && git rm -q "$f"; done
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync upstream (retain local CI workflows)"
+          fi
+          if [ "$(git rev-parse HEAD)" != "$base" ]; then
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create issue on failure
+        if: failure()
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: '⚠️ Upstream sync failed — manual merge needed',
+              body: '自动同步上游 `Nciae-Zyh/stundeck` 失败，请本地处理。\n\nRun: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
+            });
