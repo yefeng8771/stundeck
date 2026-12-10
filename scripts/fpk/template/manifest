@@ -1,7 +1,7 @@
 appname               = stundeck-fpk
 version               = {{VERSION}}
 display_name          = StunDeck
-desc                  = 本地优先的 STUN 映射控制面板，管理 NATMap、Cloudflare Redirect Rules 和签名 Webhook。
+desc                  = 本地优先的 STUN 映射控制面板，管理 NATMap、Cloudflare 多域名发布与 Tunnel、授权映射查询和签名 Webhook。
 source                = thirdparty
 platform              = all
 maintainer            = Nciae-Zyh
@@ -13,4 +13,4 @@ desktop_applaunchname = stundeck-fpk.Application
 ctl_stop              = true
 checkport              = false
 disable_authorization_path = true
-changelog             = Docker FPK packaging for fnOS with package-managed configuration and persistent data.
+changelog             = 映射服务直接展示 Tunnel 的每条域名、路径、回源 IP / 主机名和端口；支持逐条编辑，保留其他路由及回源配置，并优化手机和平板查看。
